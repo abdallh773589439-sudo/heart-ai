@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>منصة الذكاء الاصطناعي للتنبؤ بمخاطر فشل القلب — مشروع شامل (المحاضرات 2–8)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --indigo: #4338ca;
+      --danger: #dc2626;
+      --amber: #d97706;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Segoe UI', 'Tajawal', 'Cairo', Tahoma, Arial, sans-serif;
+      background: linear-gradient(180deg, #f8fafc 0%, #f0fdfa 55%, #eef2ff 100%);
+      color: var(--text);
+      margin: 0;
+      min-height: 100vh;
+    }
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #134e4a 48%, #312e81 100%);
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+      transition: box-shadow 0.2s ease, transform 0.2s ease;
+    }
+    .card:hover {
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.09);
+    }
+    .tab-btn {
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .tab-btn.active {
+      background: #14b8a6;
+      color: #042f2e;
+      box-shadow: 0 4px 14px rgba(20, 184, 166, 0.35);
+    }
+    .tab-panel {
+      display: none;
+      animation: fadeUp 0.26s ease;
+    }
+    .tab-panel.active { display: block; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .meter-fill {
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease;
+    }
+    .accordion-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s ease;
+    }
+    .accordion-item.open .accordion-content { max-height: 520px; }
+    .accordion-item.open .chev { transform: rotate(180deg); }
+    .chev { transition: transform 0.25s ease; }
+    pre {
+      direction: ltr;
+      text-align: left;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 9999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 60;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toggle-pill input:checked + span {
+      background: #0f766e;
+      color: #ffffff;
+      border-color: #0f766e;
+    }
+    .cm-cell { min-width: 72px; }
+  </style>
+</head>
+<body class="antialiased">
+  <header class="hero text-white">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-7 sm:py-9">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div>
+          <div class="inline-flex items-center gap-2 bg-white/10 border border-white/20 rounded-full px-3.5 py-1 text-xs mb-3">
+            <span class="w-2 h-2 rounded-full bg-teal-400"></span>
+            <span>مشروع متكامل يغطي المحاضرات 2، 4، 6، 7، و8</span>
+          </div>
+          <h1 class="text-2xl sm:text-4xl font-extrabold leading-tight">
+            منصة الذكاء الاصطناعي للتنبؤ بمخاطر فشل القلب
+          </h1>
+          <p class="text-teal-50/90 mt-2.5 text-sm sm:text-base max-w-2xl leading-relaxed">
+            مقارنة حيّة ومدرّبة فعلياً بين <strong>Logistic Regression</strong> (المحاضرة 4) و<strong>الشبكة العصبية MLP</strong> (المحاضرة 6) بمقاييس المحاضرة 7 (<strong>ROC / AUC / F1</strong>)، مع تحليل عنقودي غير موجه <strong>K-Means</strong> (المحاضرة 8) ومحاكاة مباشرة للمرضى.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-3 lg:flex-col lg:items-end shrink-0">
+          <button id="ctaTry" class="bg-teal-400 hover:bg-teal-300 text-slate-950 font-extrabold px-5 py-2.5 rounded-xl text-sm transition shadow-lg">
+            جرّب النموذجين الآن ←
+          </button>
+          <button id="ctaGuide" class="bg-white/10 hover:bg-white/20 border border-white/25 text-white font-bold px-5 py-2 rounded-xl text-sm transition">
+            خطة المناقشة والأسئلة
+          </button>
+        </div>
+      </div>
+
+      <nav class="mt-7 flex gap-2 overflow-x-auto pb-1" aria-label="أقسام المنصة">
+        <button class="tab-btn active bg-white/10 text-slate-100 hover:bg-white/20 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold" data-tab="overview">
+          لوحة المقارنة (ROC)
+        </button>
+        <button class="tab-btn bg-white/10 text-slate-100 hover:bg-white/20 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold" data-tab="simulator">
+          تجربة النموذجين حياً
+        </button>
+        <button class="tab-btn bg-white/10 text-slate-100 hover:bg-white/20 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold" data-tab="evaluation">
+          التقييم والمنحنيات
+        </button>
+        <button class="tab-btn bg-white/10 text-slate-100 hover:bg-white/20 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold" data-tab="kmeans">
+          التجميع K-Means
+        </button>
+        <button class="tab-btn bg-white/10 text-slate-100 hover:bg-white/20 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold" data-tab="guide">
+          دليل المناقشة والكود
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-7 space-y-6">
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="tab-panel active space-y-6">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="card p-5 border-t-4 border-t-teal-600">
+          <div class="text-xs font-bold text-slate-500">دقة الاختبار (النموذجان)</div>
+          <div class="text-3xl font-extrabold text-teal-700 mt-1" id="kpiAcc">—</div>
+          <div class="text-xs text-slate-500 mt-1">52 من 60 مريضاً (80/20)</div>
+        </div>
+        <div class="card p-5 border-t-4 border-t-indigo-600">
+          <div class="text-xs font-bold text-slate-500">مساحة تحت المنحنى (AUC)</div>
+          <div class="text-2xl sm:text-3xl font-extrabold text-indigo-700 mt-1" id="kpiAuc">—</div>
+          <div class="text-xs text-slate-500 mt-1" id="kpiAucNote">LR مقابل MLP</div>
+        </div>
+        <div class="card p-5 border-t-4 border-t-amber-500">
+          <div class="text-xs font-bold text-slate-500">التحقق المتقاطع (5-Fold CV)</div>
+          <div class="text-2xl sm:text-3xl font-extrabold text-amber-600 mt-1" id="kpiCv">—</div>
+          <div class="text-xs text-slate-500 mt-1" id="kpiCvNote">متوسط الاستقرار على 5 طيات</div>
+        </div>
+        <div class="card p-5 border-t-4 border-t-slate-800">
+          <div class="text-xs font-bold text-slate-500">حجم البيانات السريرية</div>
+          <div class="text-3xl font-extrabold text-slate-900 mt-1">299</div>
+          <div class="text-xs text-slate-500 mt-1">12 مؤشراً سريرياً · 0 قيم مفقودة</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card p-5">
+          <div class="mb-3">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">مقارنة منحنى ROC (المحاضرة 7)</h2>
+            <p class="text-xs text-slate-500">كلما اقترب المنحنى من الزاوية العلوية اليسرى كان النموذج أقوى في التمييز</p>
+          </div>
+          <div class="relative h-72">
+            <canvas id="rocChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card p-5">
+          <div class="mb-3">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">مقارنة المقاييس الأربعة + AUC</h2>
+            <p class="text-xs text-slate-500">تطابق قوي بين النموذج الخطي والشبكة العصبية بدون إفراط في التخصيص</p>
+          </div>
+          <div class="relative h-72">
+            <canvas id="metricsBarChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="card p-5 lg:col-span-7">
+          <div class="mb-3">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">أكثر العوامل السريرية تأثيراً في التنبؤ</h2>
+            <p class="text-xs text-slate-500">أوزان Logistic Regression بعد توحيد المقياس (الأحمر يرفع الخطورة، الأخضر يخفضها)</p>
+          </div>
+          <div class="relative h-72">
+            <canvas id="featChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card p-5 lg:col-span-5 flex flex-col justify-between">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 mb-3">كيف يغطي المشروع كامل المنهج؟</h2>
+            <ul class="space-y-2.5 text-xs sm:text-sm text-slate-700">
+              <li class="flex items-start gap-2.5 bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+                <span class="bg-slate-800 text-white text-[11px] font-bold px-2 py-0.5 rounded-lg shrink-0">م 2</span>
+                <span>تنظيف وفحص بيانات <span class="font-mono">Pandas / NumPy</span> (299 مريضاً، 0 مفقود).</span>
+              </li>
+              <li class="flex items-start gap-2.5 bg-teal-50/60 rounded-xl p-2.5 border border-teal-100">
+                <span class="bg-teal-700 text-white text-[11px] font-bold px-2 py-0.5 rounded-lg shrink-0">م 4</span>
+                <span>تدريب <strong>Logistic Regression</strong> مع توحيد المقياس ومصفوفة الالتباس.</span>
+              </li>
+              <li class="flex items-start gap-2.5 bg-indigo-50/60 rounded-xl p-2.5 border border-indigo-100">
+                <span class="bg-indigo-700 text-white text-[11px] font-bold px-2 py-0.5 rounded-lg shrink-0">م 6</span>
+                <span>بناء شبكة عصبية <strong>MLP (12→16→8→1)</strong> مع ReLU وSigmoid وحفظها بـ <span class="font-mono">joblib</span>.</span>
+              </li>
+              <li class="flex items-start gap-2.5 bg-amber-50/60 rounded-xl p-2.5 border border-amber-100">
+                <span class="bg-amber-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-lg shrink-0">م 7</span>
+                <span>مقارنة النموذجين بـ <strong>Accuracy / Precision / Recall / F1 / ROC-AUC</strong>.</span>
+              </li>
+              <li class="flex items-start gap-2.5 bg-rose-50/60 rounded-xl p-2.5 border border-rose-100">
+                <span class="bg-rose-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-lg shrink-0">م 8</span>
+                <span>اكتشاف 3 مجموعات خطورة غير موجهة عبر <strong>K-Means</strong> ومنحنى الكوع.</span>
+              </li>
+            </ul>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-3">* تنبيه: هذا نموذج تعليمي لتدريب ومناقشة مشروع الجامعة وليس أداة تشخيص طبي فعلية.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: DUAL LIVE SIMULATOR -->
+    <section id="tab-simulator" class="tab-panel space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Controls -->
+        <div class="card p-5 sm:p-6 lg:col-span-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">محاكي المريض المباشر</h2>
+              <p class="text-xs text-slate-500">حرّك المؤشرات وشاهد تنبؤ النموذجين يتغيّر لحظياً بأوزان حقيقية</p>
+            </div>
+          </div>
+
+          <!-- Presets -->
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition" data-preset="low">
+              حالة مستقرة (منخفضة)
+            </button>
+            <button type="button" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition" data-preset="mid">
+              حالة حدّية (متوسطة)
+            </button>
+            <button type="button" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 transition" data-preset="high">
+              حالة حرجة (مرتفعة)
+            </button>
+          </div>
+
+          <!-- Key Sliders -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div>
+              <div class="flex justify-between text-xs font-bold mb-1"><label for="s_age">العمر (age)</label><span class="text-teal-700" id="v_age">60</span></div>
+              <input id="s_age" type="range" min="40" max="95" step="1" value="60" class="w-full accent-teal-600" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-bold mb-1"><label for="s_ef">كفاءة ضخ القلب (EF %)</label><span class="text-teal-700" id="v_ef">38%</span></div>
+              <input id="s_ef" type="range" min="14" max="80" step="1" value="38" class="w-full accent-teal-600" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-bold mb-1"><label for="s_cr">الكرياتينين (serum_creatinine)</label><span class="text-teal-700" id="v_cr">1.1</span></div>
+              <input id="s_cr" type="range" min="0.5" max="9.4" step="0.1" value="1.1" class="w-full accent-teal-600" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-bold mb-1"><label for="s_time">مدة المتابعة (time أيام)</label><span class="text-teal-700" id="v_time">130</span></div>
+              <input id="s_time" type="range" min="4" max="285" step="1" value="130" class="w-full accent-teal-600" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-bold mb-1"><label for="s_na">الصوديوم (serum_sodium)</label><span class="text-teal-700" id="v_na">137</span></div>
+              <input id="s_na" type="range" min="113" max="148" step="1" value="137" class="w-full accent-teal-600" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-bold mb-1"><label for="s_cpk">إنزيم CPK</label><span class="text-teal-700" id="v_cpk">250</span></div>
+              <input id="s_cpk" type="range" min="23" max="7861" step="10" value="250" class="w-full accent-teal-600" />
+            </div>
+            <div class="sm:col-span-2">
+              <div class="flex justify-between text-xs font-bold mb-1"><label for="s_plt">الصفائح الدموية (platelets)</label><span class="text-teal-700" id="v_plt">262000</span></div>
+              <input id="s_plt" type="range" min="25100" max="850000" step="1000" value="262000" class="w-full accent-teal-600" />
+            </div>
+          </div>
+
+          <!-- Binary Toggles -->
+          <div class="pt-2">
+            <div class="text-xs font-bold text-slate-600 mb-2">العوامل الثنائية (اضغط للتفعيل/الإلغاء):</div>
+            <div class="flex flex-wrap gap-2">
+              <label class="toggle-pill cursor-pointer"><input id="t_anaemia" type="checkbox" class="sr-only" /><span class="inline-block text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 transition">فقر دم (Anaemia)</span></label>
+              <label class="toggle-pill cursor-pointer"><input id="t_diabetes" type="checkbox" class="sr-only" /><span class="inline-block text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 transition">سكري (Diabetes)</span></label>
+              <label class="toggle-pill cursor-pointer"><input id="t_hbp" type="checkbox" class="sr-only" /><span class="inline-block text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 transition">ضغط مرتفع (HBP)</span></label>
+              <label class="toggle-pill cursor-pointer"><input id="t_sex" type="checkbox" class="sr-only" checked /><span class="inline-block text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 transition">ذكر (Sex=Male)</span></label>
+              <label class="toggle-pill cursor-pointer"><input id="t_smoking" type="checkbox" class="sr-only" /><span class="inline-block text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 transition">مدخن (Smoking)</span></label>
+            </div>
+          </div>
+
+          <!-- Decision Threshold -->
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 mt-2">
+            <div class="flex justify-between text-xs font-bold mb-1">
+              <label for="s_thresh">عتبة القرار (Decision Threshold)</label>
+              <span class="text-indigo-700 font-mono" id="v_thresh">50%</span>
+            </div>
+            <input id="s_thresh" type="range" min="20" max="80" step="5" value="50" class="w-full accent-indigo-600" />
+            <p class="text-[11px] text-slate-500 mt-1">خفض العتبة يجعل النموذج أكثر حساسية لاكتشاف الحالات الخطرة (يرفع Recall).</p>
+          </div>
+        </div>
+
+        <!-- Live Dual Predictions -->
+        <div class="lg:col-span-6 space-y-5">
+          <!-- Agreement Banner -->
+          <div id="agreeBanner" class="card p-4 flex items-center justify-between gap-3 border-r-4 border-r-teal-600">
+            <div>
+              <div class="text-xs font-bold text-slate-500">حالة الاتفاق بين النموذجين</div>
+              <div class="text-base font-extrabold text-slate-900 mt-0.5" id="agreeText">—</div>
+            </div>
+            <span id="agreeBadge" class="px-3 py-1 rounded-full text-xs font-extrabold">—</span>
+          </div>
+
+          <!-- Logistic Regression Card -->
+          <div class="card p-5 border-t-4 border-t-teal-600">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="text-[11px] font-bold text-teal-700">النموذج الأول — المحاضرة 4</div>
+                <h3 class="text-lg font-extrabold text-slate-900">الانحدار اللوجستي (Logistic Regression)</h3>
+                <div class="text-sm font-bold mt-1" id="lrLabel">—</div>
+              </div>
+              <div class="text-left">
+                <div class="text-xs text-slate-500">احتمال الخطر</div>
+                <div class="text-3xl font-extrabold font-mono" id="lrPct">—</div>
+              </div>
+            </div>
+            <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden mt-4">
+              <div id="lrBar" class="meter-fill h-full rounded-full" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- MLP Neural Network Card -->
+          <div class="card p-5 border-t-4 border-t-indigo-600">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="text-[11px] font-bold text-indigo-700">النموذج الثاني — المحاضرة 6</div>
+                <h3 class="text-lg font-extrabold text-slate-900">الشبكة العصبية (MLP: 12→16→8→1)</h3>
+                <div class="text-sm font-bold mt-1" id="mlpLabel">—</div>
+              </div>
+              <div class="text-left">
+                <div class="text-xs text-slate-500">احتمال الخطر</div>
+                <div class="text-3xl font-extrabold font-mono" id="mlpPct">—</div>
+              </div>
+            </div>
+            <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden mt-4">
+              <div id="mlpBar" class="meter-fill h-full rounded-full" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Live Factor Insights -->
+          <div class="card p-5">
+            <h4 class="text-sm font-bold text-slate-900 mb-2">أقوى العوامل التي أثّرت على هذا المريض الآن</h4>
+            <div id="patientDrivers" class="space-y-2 text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: EVALUATION -->
+    <section id="tab-evaluation" class="tab-panel space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card p-5">
+          <h2 class="text-base font-bold text-slate-900 mb-1">مصفوفة الالتباس — Logistic Regression</h2>
+          <p class="text-xs text-slate-500 mb-4">60 مريض اختبار (41 نجوا، 19 حدث سريري)</p>
+          <div id="cmLr"></div>
+        </div>
+        <div class="card p-5">
+          <h2 class="text-base font-bold text-slate-900 mb-1">مصفوفة الالتباس — MLP Neural Network</h2>
+          <p class="text-xs text-slate-500 mb-4">60 مريض اختبار (41 نجوا، 19 حدث سريري)</p>
+          <div id="cmMlp"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card p-5">
+          <h2 class="text-base font-bold text-slate-900 mb-1">منحنى الفقد (Loss Curve) للشبكة العصبية</h2>
+          <p class="text-xs text-slate-500 mb-3">هبوط سلس ومستقر بفضل التنظيم L2 ومُحسّن Adam</p>
+          <div class="relative h-64">
+            <canvas id="lossChart"></canvas>
+          </div>
+        </div>
+        <div class="card p-5">
+          <h2 class="text-base font-bold text-slate-900 mb-1">دقة التدريب مقابل الاختبار (MLP)</h2>
+          <p class="text-xs text-slate-500 mb-3">غياب الفجوة الكبيرة يثبت عدم وجود Overfitting</p>
+          <div class="relative h-64">
+            <canvas id="accChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">عينة من توقعات الاختبار الحقيقية (15 مريضاً)</h2>
+            <p class="text-xs text-slate-500">قارن القيمة الفعلية مع احتمالات النموذجين</p>
+          </div>
+          <div class="flex gap-2">
+            <button class="eval-filter active px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white" data-f="all">الكل</button>
+            <button class="eval-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200" data-f="risk">الحالات الخطرة (1)</button>
+            <button class="eval-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200" data-f="safe">الحالات المستقرة (0)</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm text-right">
+            <thead>
+              <tr class="text-xs text-slate-500 border-b border-slate-200 bg-slate-50">
+                <th class="py-2.5 px-3">العمر</th>
+                <th class="py-2.5 px-3">EF%</th>
+                <th class="py-2.5 px-3">الكرياتينين</th>
+                <th class="py-2.5 px-3">المدة</th>
+                <th class="py-2.5 px-3">الفعلي</th>
+                <th class="py-2.5 px-3">LR</th>
+                <th class="py-2.5 px-3">MLP</th>
+              </tr>
+            </thead>
+            <tbody id="testRowsBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: K-MEANS (LECTURE 8) -->
+    <section id="tab-kmeans" class="tab-panel space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="card p-5 lg:col-span-6">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900 mb-1">طريقة الكوع (Elbow Method — المحاضرة 8)</h2>
+          <p class="text-xs text-slate-500 mb-3">قياس مجموع مربعات الخطأ (SSE) لقيم K من 1 إلى 8 لاختيار العدد الأنسب للعناقيد</p>
+          <div class="relative h-72">
+            <canvas id="elbowChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card p-5 lg:col-span-6">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900 mb-1">ملامح المجموعات الثلاث المكتشفة (بدون إشراف)</h2>
+          <p class="text-xs text-slate-500 mb-4">خوارزمية K-Means لم ترَ عمود DEATH_EVENT إطلاقاً، ومع ذلك فصلت فئة خطورة مرتفعة (48.8%) عن منخفضة (21.8%)</p>
+          <div id="clustersContainer" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: DEFENSE GUIDE & CODE -->
+    <section id="tab-guide" class="tab-panel space-y-6">
+      <div class="card p-6 border-r-4 border-r-teal-600">
+        <h2 class="text-lg font-bold text-slate-900 mb-2">خطة تقديم مبهرة أمام دكتور العملي (3 دقائق)</h2>
+        <ol class="space-y-2.5 text-sm text-slate-700 list-decimal list-inside leading-relaxed">
+          <li><strong>الفكرة (20 ثانية):</strong> «بدل نموذج واحد، بنينا منصة ذكية للتنبؤ بمخاطر فشل القلب تجمع مفاهيم المحاضرات 2، 4، 6، 7، و8 في مشروع واحد على بيانات حقيقية (299 مريضاً)».</li>
+          <li><strong>المقارنة (45 ثانية):</strong> «درّبنا <strong>Logistic Regression</strong> (محاضرة 4) و<strong>شبكة عصبية MLP</strong> (محاضرة 6)، ثم قارنّاهما بنفس مقاييس المحاضرة 7 (Accuracy، Precision، Recall، F1، ROC/AUC) ومع تحقق متقاطع 5-Fold».</li>
+          <li><strong>النتائج (40 ثانية):</strong> «النموذجان حققا <strong>86.67%</strong> على الاختبار (52/60) مع AUC يصل إلى <strong>0.878</strong> وبدون Overfitting، وتبين أن أكثر العوامل تأثيراً هي مدة المتابعة، كفاءة ضخ القلب (EF)، والكرياتينين».</li>
+          <li><strong>التجربة الحية (45 ثانية):</strong> «افتح تبويب <strong>تجربة النموذجين حياً</strong>، اضغط «حالة مستقرة» ثم «حالة حرجة»، وبعدها غيّر <strong>عتبة القرار (Threshold)</strong> لترى كيف يضبط الطبيب الحساسية في الأنظمة الطبية».</li>
+          <li><strong>التعلم غير الموجه (30 ثانية):</strong> «أضفنا تبويب <strong>K-Means</strong> (محاضرة 8) مع طريقة الكوع، وأثبتنا أن التجميع فصل المرضى تلقائياً إلى 3 مجموعات خطورة (21.8%، 28.9%، 48.8%)».</li>
+        </ol>
+      </div>
+
+      <div class="card p-6">
+        <h2 class="text-lg font-bold text-slate-900 mb-4">أسئلة متوقعة من الدكتور وإجابات جاهزة</h2>
+        <div id="qaList" class="space-y-3"></div>
+      </div>
+
+      <div class="card p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">كود بايثون الكامل (<span class="font-mono">heart_ai_project.py</span>)</h2>
+            <p class="text-xs text-slate-500">جاهز للتشغيل محلياً بـ <span class="font-mono">scikit-learn</span> و<span class="font-mono">joblib</span></p>
+          </div>
+          <button id="copyCode" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-lg transition">
+            نسخ الكود
+          </button>
+        </div>
+        <pre class="bg-slate-950 text-slate-100 p-4 rounded-xl overflow-x-auto text-xs leading-relaxed"><code id="codeText"># -*- coding: utf-8 -*-
+&quot;&quot;&quot;
+المشروع التطبيقي المتكامل: التنبؤ بمخاطر فشل القلب (heart_failure_clinical_records_dataset.csv)
+يدمج مفاهيم المحاضرات من 2 إلى 8:
+- المحاضرة 2: Pandas &amp; NumPy
+- المحاضرة 4: LogisticRegression + Scaling + Confusion Matrix
+- المحاضرة 6: Neural Network (MLPClassifier) + joblib
+- المحاضرة 7: مقارنة نموذجين (Accuracy, Precision, Recall, F1, ROC/AUC)
+- المحاضرة 8: K-Means Clustering + طريقة الكوع (Elbow Method)
+&quot;&quot;&quot;
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+import joblib
+
+from sklearn.model_selection import train_test_split, StratifiedKFold, cross_val_score
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LogisticRegression
+from sklearn.neural_network import MLPClassifier
+from sklearn.cluster import KMeans
+from sklearn.metrics import (
+    accuracy_score,
+    precision_score,
+    recall_score,
+    f1_score,
+    confusion_matrix,
+    classification_report,
+    roc_curve,
+    auc,
+)
+
+# 1. قراءة البيانات واستكشافها (المحاضرة 2)
+df = pd.read_csv(&quot;heart_failure_clinical_records_dataset.csv&quot;)
+print(&quot;شكل البيانات:&quot;, df.shape)
+print(&quot;عدد القيم المفقودة:&quot;, df.isnull().sum().sum())
+
+X = df.drop(&quot;DEATH_EVENT&quot;, axis=1)
+y = df[&quot;DEATH_EVENT&quot;]
+
+# 2. التقسيم المتوازن وتوحيد المقياس (المحاضرات 4 و6)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, train_size=0.8, random_state=7, stratify=y
+)
+
+scaler = StandardScaler()
+X_train_scaled = scaler.fit_transform(X_train)
+X_test_scaled = scaler.transform(X_test)
+
+# 3. تدريب النموذج الأول: الانحدار اللوجستي (المحاضرة 4)
+model_lr = LogisticRegression(C=1.0, max_iter=1000, random_state=7)
+model_lr.fit(X_train_scaled, y_train)
+y_pred_lr = model_lr.predict(X_test_scaled)
+y_prob_lr = model_lr.predict_proba(X_test_scaled)[:, 1]
+
+# 4. تدريب النموذج الثاني: الشبكة العصبية MLP (المحاضرة 6)
+model_mlp = MLPClassifier(
+    hidden_layer_sizes=(16, 8),
+    activation=&quot;relu&quot;,
+    solver=&quot;adam&quot;,
+    learning_rate_init=0.008,
+    alpha=1.0,
+    max_iter=500,
+    random_state=42,
+)
+model_mlp.fit(X_train_scaled, y_train)
+y_pred_mlp = model_mlp.predict(X_test_scaled)
+y_prob_mlp = model_mlp.predict_proba(X_test_scaled)[:, 1]
+
+# 5. مقارنة النموذجين (المحاضرة 7 - compare.py)
+def summarize(name, y_true, y_pred, y_prob):
+    fpr, tpr, _ = roc_curve(y_true, y_prob)
+    return {
+        &quot;Model&quot;: name,
+        &quot;Accuracy&quot;: accuracy_score(y_true, y_pred),
+        &quot;Precision&quot;: precision_score(y_true, y_pred),
+        &quot;Recall&quot;: recall_score(y_true, y_pred),
+        &quot;F1&quot;: f1_score(y_true, y_pred),
+        &quot;AUC&quot;: auc(fpr, tpr),
+    }
+
+comparison = pd.DataFrame([
+    summarize(&quot;Logistic Regression&quot;, y_test, y_pred_lr, y_prob_lr),
+    summarize(&quot;MLP Neural Network&quot;, y_test, y_pred_mlp, y_prob_mlp),
+])
+print(&quot;\n=== مقارنة النموذجين ===&quot;)
+print(comparison.to_string(index=False))
+
+# التحقق المتقاطع 5-Fold Cross Validation
+skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+X_all_scaled = scaler.fit_transform(X)
+print(f&quot;\n5-Fold CV (LR):  {cross_val_score(model_lr, X_all_scaled, y, cv=skf).mean()*100:.2f}%&quot;)
+print(f&quot;5-Fold CV (MLP): {cross_val_score(model_mlp, X_all_scaled, y, cv=skf).mean()*100:.2f}%&quot;)
+
+# 6. التجميع غير الموجه K-Means + طريقة الكوع (المحاضرة 8)
+sse = []
+for k in range(1, 9):
+    km = KMeans(n_clusters=k, n_init=10, random_state=42)
+    km.fit(X_all_scaled)
+    sse.append(km.inertia_)
+
+km_final = KMeans(n_clusters=3, n_init=10, random_state=42)
+df[&quot;cluster&quot;] = km_final.fit_predict(X_all_scaled)
+print(&quot;\nمتوسط معدل الخطورة في كل عنقود (Cluster):&quot;)
+print(df.groupby(&quot;cluster&quot;)[&quot;DEATH_EVENT&quot;].agg([&quot;count&quot;, &quot;mean&quot;]))
+
+# 7. حفظ الحزمة الكاملة للاستخدام لاحقاً (المحاضرة 6)
+joblib.dump(
+    {&quot;lr&quot;: model_lr, &quot;mlp&quot;: model_mlp, &quot;scaler&quot;: scaler, &quot;features&quot;: list(X.columns)},
+    &quot;heart_ai_bundle.joblib&quot;,
+)
+print(&quot;\nتم حفظ النماذج في heart_ai_bundle.joblib&quot;)
+
+# 8. رسم منحنى ROC للمقارنة
+fpr_lr, tpr_lr, _ = roc_curve(y_test, y_prob_lr)
+fpr_mlp, tpr_mlp, _ = roc_curve(y_test, y_prob_mlp)
+plt.figure(figsize=(8, 6))
+plt.plot(fpr_lr, tpr_lr, label=f&quot;Logistic Regression (AUC = {auc(fpr_lr, tpr_lr):.3f})&quot;, linewidth=2.5)
+plt.plot(fpr_mlp, tpr_mlp, label=f&quot;MLP Neural Network (AUC = {auc(fpr_mlp, tpr_mlp):.3f})&quot;, linewidth=2.5)
+plt.plot([0, 1], [0, 1], &quot;k--&quot;, alpha=0.4)
+plt.xlabel(&quot;False Positive Rate&quot;)
+plt.ylabel(&quot;True Positive Rate&quot;)
+plt.title(&quot;مقارنة منحنى ROC بين النموذجين&quot;)
+plt.legend()
+plt.grid(True, alpha=0.25)
+plt.tight_layout()
+plt.savefig(&quot;roc_comparison.png&quot;, dpi=150)
+plt.show()
+</code></pre>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-6xl mx-auto px-4 sm:px-6 py-6 text-center text-xs text-slate-500">
+    منصة تعليمية مبنية على بيانات المحاضرة الرابعة (<span class="font-mono">heart_failure_clinical_records_dataset.csv</span>) ومفاهيم المحاضرات 2–8. جميع النتائج والأوزان والمنحنيات حقيقية من تدريب فعلي.
+  </footer>
+
+  <div id="toast" class="toast">تم</div>
+
+  <script>
+    const D = {"dataset": {"name": "heart_failure_clinical_records_dataset.csv", "total_rows": 299, "train_rows": 239, "test_rows": 60, "survived_count": 203, "event_count": 96, "features": ["age", "anaemia", "creatinine_phosphokinase", "diabetes", "ejection_fraction", "high_blood_pressure", "platelets", "serum_creatinine", "serum_sodium", "sex", "smoking", "time"], "missing_values": 0, "stats": {"age": {"min": 40.0, "max": 95.0, "median": 60.0, "mean": 60.83}, "anaemia": {"min": 0.0, "max": 1.0, "median": 0.0, "mean": 0.43}, "creatinine_phosphokinase": {"min": 23.0, "max": 7861.0, "median": 250.0, "mean": 581.84}, "diabetes": {"min": 0.0, "max": 1.0, "median": 0.0, "mean": 0.42}, "ejection_fraction": {"min": 14.0, "max": 80.0, "median": 38.0, "mean": 38.08}, "high_blood_pressure": {"min": 0.0, "max": 1.0, "median": 0.0, "mean": 0.35}, "platelets": {"min": 25100.0, "max": 850000.0, "median": 262000.0, "mean": 263358.03}, "serum_creatinine": {"min": 0.5, "max": 9.4, "median": 1.1, "mean": 1.39}, "serum_sodium": {"min": 113.0, "max": 148.0, "median": 137.0, "mean": 136.63}, "sex": {"min": 0.0, "max": 1.0, "median": 1.0, "mean": 0.65}, "smoking": {"min": 0.0, "max": 1.0, "median": 0.0, "mean": 0.32}, "time": {"min": 4.0, "max": 285.0, "median": 115.0, "mean": 130.26}}}, "scaler": {"mean": [61.248259, 0.426778, 631.485356, 0.41841, 38.32636, 0.372385, 265604.78887, 1.372678, 136.803347, 0.644351, 0.317992, 130.213389], "std": [12.013154, 0.49461, 1063.374383, 0.493298, 11.60157, 0.48344, 103151.858648, 1.02401, 4.037356, 0.478709, 0.465696, 77.470905]}, "cv": {"lr_mean": 82.96, "lr_std": 4.49, "mlp_mean": 81.29, "mlp_std": 5.28}, "logreg": {"train": {"accuracy": 82.01, "precision": 74.29, "recall": 67.53, "f1": 70.75, "cm": [[144, 18], [25, 52]]}, "test": {"accuracy": 86.67, "precision": 78.95, "recall": 78.95, "f1": 78.95, "cm": [[37, 4], [4, 15]]}, "auc": 0.878, "roc": [{"fpr": 0.0, "tpr": 0.0}, {"fpr": 0.0, "tpr": 0.0526}, {"fpr": 0.0, "tpr": 0.1053}, {"fpr": 0.0, "tpr": 0.1579}, {"fpr": 0.0, "tpr": 0.2105}, {"fpr": 0.0244, "tpr": 0.2105}, {"fpr": 0.0244, "tpr": 0.2632}, {"fpr": 0.0244, "tpr": 0.3158}, {"fpr": 0.0244, "tpr": 0.3684}, {"fpr": 0.0244, "tpr": 0.4211}, {"fpr": 0.0488, "tpr": 0.4211}, {"fpr": 0.0732, "tpr": 0.4211}, {"fpr": 0.0732, "tpr": 0.4737}, {"fpr": 0.0976, "tpr": 0.4737}, {"fpr": 0.0976, "tpr": 0.5263}, {"fpr": 0.0976, "tpr": 0.5789}, {"fpr": 0.0976, "tpr": 0.6316}, {"fpr": 0.0976, "tpr": 0.6842}, {"fpr": 0.0976, "tpr": 0.7368}, {"fpr": 0.0976, "tpr": 0.7895}, {"fpr": 0.0976, "tpr": 0.8421}, {"fpr": 0.122, "tpr": 0.8421}, {"fpr": 0.1463, "tpr": 0.8421}, {"fpr": 0.1707, "tpr": 0.8421}, {"fpr": 0.1951, "tpr": 0.8421}, {"fpr": 0.2195, "tpr": 0.8421}, {"fpr": 0.2195, "tpr": 0.8947}, {"fpr": 0.2439, "tpr": 0.8947}, {"fpr": 0.2683, "tpr": 0.8947}, {"fpr": 0.2927, "tpr": 0.8947}, {"fpr": 0.3171, "tpr": 0.8947}, {"fpr": 0.3415, "tpr": 0.8947}, {"fpr": 0.3659, "tpr": 0.8947}, {"fpr": 0.3902, "tpr": 0.8947}, {"fpr": 0.4146, "tpr": 0.8947}, {"fpr": 0.439, "tpr": 0.8947}, {"fpr": 0.4634, "tpr": 0.8947}, {"fpr": 0.4878, "tpr": 0.8947}, {"fpr": 0.5122, "tpr": 0.8947}, {"fpr": 0.5122, "tpr": 0.9474}, {"fpr": 0.5366, "tpr": 0.9474}, {"fpr": 0.561, "tpr": 0.9474}, {"fpr": 0.5854, "tpr": 0.9474}, {"fpr": 0.6098, "tpr": 0.9474}, {"fpr": 0.6341, "tpr": 0.9474}, {"fpr": 0.6585, "tpr": 0.9474}, {"fpr": 0.6829, "tpr": 0.9474}, {"fpr": 0.7073, "tpr": 0.9474}, {"fpr": 0.7317, "tpr": 0.9474}, {"fpr": 0.7317, "tpr": 1.0}, {"fpr": 0.7561, "tpr": 1.0}, {"fpr": 0.7805, "tpr": 1.0}, {"fpr": 0.8049, "tpr": 1.0}, {"fpr": 0.8293, "tpr": 1.0}, {"fpr": 0.8537, "tpr": 1.0}, {"fpr": 0.878, "tpr": 1.0}, {"fpr": 0.9024, "tpr": 1.0}, {"fpr": 0.9268, "tpr": 1.0}, {"fpr": 0.9512, "tpr": 1.0}, {"fpr": 0.9756, "tpr": 1.0}, {"fpr": 1.0, "tpr": 1.0}, {"fpr": 1.0, "tpr": 1.0}], "loss_curve": [{"epoch": 1, "loss": 0.69315}, {"epoch": 20, "loss": 0.58518}, {"epoch": 40, "loss": 0.52089}, {"epoch": 60, "loss": 0.48162}, {"epoch": 80, "loss": 0.45575}, {"epoch": 100, "loss": 0.43771}, {"epoch": 120, "loss": 0.42461}, {"epoch": 140, "loss": 0.41478}, {"epoch": 160, "loss": 0.40721}, {"epoch": 180, "loss": 0.40126}, {"epoch": 200, "loss": 0.39652}, {"epoch": 220, "loss": 0.39267}, {"epoch": 240, "loss": 0.38952}, {"epoch": 260, "loss": 0.38692}, {"epoch": 280, "loss": 0.38474}, {"epoch": 300, "loss": 0.38291}, {"epoch": 320, "loss": 0.38137}, {"epoch": 340, "loss": 0.38005}, {"epoch": 360, "loss": 0.37892}, {"epoch": 380, "loss": 0.37795}, {"epoch": 400, "loss": 0.37712}, {"epoch": 420, "loss": 0.37639}, {"epoch": 440, "loss": 0.37577}, {"epoch": 460, "loss": 0.37522}, {"epoch": 480, "loss": 0.37474}, {"epoch": 500, "loss": 0.37432}, {"epoch": 520, "loss": 0.37395}, {"epoch": 540, "loss": 0.37362}, {"epoch": 560, "loss": 0.37334}, {"epoch": 580, "loss": 0.37309}, {"epoch": 600, "loss": 0.37286}], "weights": [0.527145, 0.07368, 0.249178, 0.249919, -0.739478, -0.079794, -0.036909, 0.745281, -0.34243, -0.188108, -0.010126, -1.280942], "bias": -1.107041}, "mlp": {"sizes": [12, 16, 8, 1], "train": {"accuracy": 82.85, "precision": 77.27, "recall": 66.23, "f1": 71.33, "cm": [[147, 15], [26, 51]]}, "test": {"accuracy": 86.67, "precision": 78.95, "recall": 78.95, "f1": 78.95, "cm": [[37, 4], [4, 15]]}, "auc": 0.8729, "roc": [{"fpr": 0.0, "tpr": 0.0}, {"fpr": 0.0, "tpr": 0.0526}, {"fpr": 0.0, "tpr": 0.1053}, {"fpr": 0.0, "tpr": 0.1579}, {"fpr": 0.0, "tpr": 0.2105}, {"fpr": 0.0, "tpr": 0.2632}, {"fpr": 0.0244, "tpr": 0.2632}, {"fpr": 0.0244, "tpr": 0.3158}, {"fpr": 0.0244, "tpr": 0.3684}, {"fpr": 0.0488, "tpr": 0.3684}, {"fpr": 0.0488, "tpr": 0.4211}, {"fpr": 0.0732, "tpr": 0.4211}, {"fpr": 0.0976, "tpr": 0.4211}, {"fpr": 0.0976, "tpr": 0.4737}, {"fpr": 0.0976, "tpr": 0.5263}, {"fpr": 0.0976, "tpr": 0.5789}, {"fpr": 0.0976, "tpr": 0.6316}, {"fpr": 0.0976, "tpr": 0.6842}, {"fpr": 0.0976, "tpr": 0.7368}, {"fpr": 0.0976, "tpr": 0.7895}, {"fpr": 0.0976, "tpr": 0.8421}, {"fpr": 0.122, "tpr": 0.8421}, {"fpr": 0.1463, "tpr": 0.8421}, {"fpr": 0.1707, "tpr": 0.8421}, {"fpr": 0.1951, "tpr": 0.8421}, {"fpr": 0.2195, "tpr": 0.8421}, {"fpr": 0.2195, "tpr": 0.8947}, {"fpr": 0.2439, "tpr": 0.8947}, {"fpr": 0.2683, "tpr": 0.8947}, {"fpr": 0.2927, "tpr": 0.8947}, {"fpr": 0.3171, "tpr": 0.8947}, {"fpr": 0.3415, "tpr": 0.8947}, {"fpr": 0.3659, "tpr": 0.8947}, {"fpr": 0.3902, "tpr": 0.8947}, {"fpr": 0.4146, "tpr": 0.8947}, {"fpr": 0.439, "tpr": 0.8947}, {"fpr": 0.4634, "tpr": 0.8947}, {"fpr": 0.4878, "tpr": 0.8947}, {"fpr": 0.5122, "tpr": 0.8947}, {"fpr": 0.5122, "tpr": 0.9474}, {"fpr": 0.5366, "tpr": 0.9474}, {"fpr": 0.561, "tpr": 0.9474}, {"fpr": 0.5854, "tpr": 0.9474}, {"fpr": 0.6098, "tpr": 0.9474}, {"fpr": 0.6341, "tpr": 0.9474}, {"fpr": 0.6585, "tpr": 0.9474}, {"fpr": 0.6829, "tpr": 0.9474}, {"fpr": 0.7073, "tpr": 0.9474}, {"fpr": 0.7317, "tpr": 0.9474}, {"fpr": 0.7561, "tpr": 0.9474}, {"fpr": 0.7805, "tpr": 0.9474}, {"fpr": 0.8049, "tpr": 0.9474}, {"fpr": 0.8049, "tpr": 1.0}, {"fpr": 0.8293, "tpr": 1.0}, {"fpr": 0.8537, "tpr": 1.0}, {"fpr": 0.878, "tpr": 1.0}, {"fpr": 0.9024, "tpr": 1.0}, {"fpr": 0.9268, "tpr": 1.0}, {"fpr": 0.9512, "tpr": 1.0}, {"fpr": 0.9756, "tpr": 1.0}, {"fpr": 1.0, "tpr": 1.0}, {"fpr": 1.0, "tpr": 1.0}], "loss_curve": [{"epoch": 1, "loss": 2.19698}, {"epoch": 10, "loss": 1.54344}, {"epoch": 20, "loss": 1.20534}, {"epoch": 30, "loss": 0.98756}, {"epoch": 40, "loss": 0.8358}, {"epoch": 50, "loss": 0.73085}, {"epoch": 60, "loss": 0.66028}, {"epoch": 70, "loss": 0.61381}, {"epoch": 80, "loss": 0.58025}, {"epoch": 90, "loss": 0.55741}, {"epoch": 100, "loss": 0.54058}, {"epoch": 110, "loss": 0.52828}, {"epoch": 120, "loss": 0.51903}, {"epoch": 130, "loss": 0.51199}, {"epoch": 140, "loss": 0.50628}, {"epoch": 150, "loss": 0.50202}, {"epoch": 160, "loss": 0.49872}, {"epoch": 170, "loss": 0.49605}, {"epoch": 180, "loss": 0.49381}, {"epoch": 190, "loss": 0.49191}, {"epoch": 200, "loss": 0.49026}, {"epoch": 210, "loss": 0.48884}, {"epoch": 220, "loss": 0.48752}, {"epoch": 230, "loss": 0.48633}, {"epoch": 240, "loss": 0.48523}], "tr_acc_curve": [37.66, 60.25, 74.9, 82.85, 83.26, 83.26, 84.1, 83.68, 84.1, 82.85, 83.26, 83.26, 84.1, 83.26, 83.26, 83.68, 82.85, 82.43, 82.43, 82.43, 82.85, 82.43, 83.26, 82.85, 82.85], "te_acc_curve": [33.33, 51.67, 73.33, 83.33, 85.0, 83.33, 85.0, 85.0, 83.33, 85.0, 83.33, 86.67, 85.0, 83.33, 85.0, 85.0, 85.0, 85.0, 85.0, 85.0, 85.0, 86.67, 86.67, 86.67, 86.67], "weights": [[[-0.095565, -0.047425, -0.081272, -0.070076, -0.063719, -0.050274, 0.159919, -0.041759, -0.054541, -0.020132, -0.154021, 0.007233, 0.155394, -0.000356, -0.015584, -0.013201], [-0.057255, -0.044969, -0.00782, -0.001133, 9e-06, -0.030162, 0.029033, -0.003986, -0.008617, -0.003443, -0.047615, -0.015357, -0.016066, -0.00528, 0.008363, -0.001818], [-0.036803, -0.007339, -0.042374, -0.069798, -7.3e-05, -0.019859, -0.132806, 0.025212, -0.039167, -0.021298, -0.059955, 0.03284, 0.148513, -0.004206, -0.019501, -0.006984], [-0.039599, -0.032106, -0.02469, -0.03456, -0.010647, -0.021482, 0.068469, 0.021707, -0.067333, 0.007465, -0.017063, 0.060593, 0.07619, -0.001463, -0.009148, -0.003513], [0.158956, 0.1029, 0.156898, 0.096761, 0.000676, 0.08417, -0.096329, -0.115604, 0.11302, 0.028783, 0.288314, 0.014821, -0.191748, 0.00964, 0.025096, 0.024193], [0.072792, 0.044988, 0.020649, 0.008098, -0.002814, 0.039129, 0.076075, -0.02385, 0.025773, 0.022666, 0.067129, 0.079715, -0.019986, 0.001052, 0.004865, 0.002426], [-0.040602, -0.056875, -0.005566, 0.017781, -1.4e-05, -0.021834, -0.031372, -0.03792, 0.016743, -0.003218, -0.005326, 0.017091, -0.035079, -8.7e-05, 0.002949, -0.000539], [-0.201953, -0.132019, -0.135866, -0.086814, -0.000232, -0.106628, 0.146236, 0.008175, -0.127337, -0.040262, -0.252623, 0.036498, 0.206937, 0.002795, -0.013543, -0.021575], [0.028608, 0.010863, 0.063572, 0.025001, 0.00087, 0.015365, -0.2908, -0.054634, 0.005662, 0.001891, 0.087885, 0.177931, -0.065392, -0.000302, -0.007733, 0.009868], [0.028511, -0.003252, 0.053496, 0.027395, 0.001477, 0.014657, -0.080724, -0.017968, -0.016176, 0.002748, 0.03504, -0.023821, -0.049685, 0.004129, 0.007625, 0.008944], [0.029933, 0.03821, 0.045442, 0.014031, 0.00174, 0.016171, 0.131238, 0.001833, 0.000748, -0.002298, 0.041576, 0.016568, -0.014084, 0.004313, 0.005457, 0.007183], [0.221214, 0.152953, 0.178682, 0.196351, 0.004436, 0.11716, -0.339312, -0.008555, 0.191738, 0.046386, 0.328941, -0.101016, -0.402913, 0.017955, 0.047657, 0.02799]], [[-0.024559, 0.156638, -1.7e-05, -9e-06, -0.159248, -0.0, 0.288239, -0.094686], [-0.019385, 0.10297, 1.9e-05, -3e-06, -0.118312, 0.0, 0.195165, -0.059996], [-0.019092, 0.129735, -0.000418, 4e-06, -0.126613, -1e-06, 0.235322, -0.076872], [-0.006423, 0.12034, 2e-05, -1e-06, -0.080323, -0.0, 0.22805, -0.065462], [-0.00219, 2e-06, 0.1805, 0.051793, -0.000217, -1e-06, 0.000484, 9e-05], [-0.012889, 0.0827, 1.2e-05, 1e-06, -0.08568, -0.0, 0.151849, -0.049508], [0.080881, -0.18107, -5.1e-05, -1.6e-05, 0.42162, 2e-06, -0.273026, 0.140552], [0.089351, -0.049714, -9e-06, 2e-06, 0.099933, 3e-06, -0.087574, 0.031891], [-0.015509, 0.123379, 2e-06, 1e-06, -0.119497, -0.0, 0.228553, -0.072972], [-0.005957, 0.030274, 2.2e-05, -1e-06, -0.035701, 0.0, 0.060398, -0.018391], [-0.034434, 0.228919, 0.001808, -9e-06, -0.23256, -1e-06, 0.417591, -0.140148], [0.027464, -0.074829, 0.001331, -1e-06, 0.13472, 1e-06, -0.130122, 0.043603], [0.092841, -0.205258, 4.8e-05, -6e-06, 0.420777, -0.011088, -0.274864, 0.164977], [0.023151, 0.025593, 5.7e-05, -2e-06, 0.075437, -1.1e-05, 0.082828, -0.000451], [0.015731, 0.041206, -1e-06, 0.000782, 0.037657, 0.000619, 0.103717, -0.013101], [0.005958, 0.020683, -2e-06, -1e-06, -0.02005, 1e-06, 0.037081, -0.011697]], [[0.16143], [-0.477067], [0.138148], [0.037516], [0.769118], [-3e-06], [-0.856504], [0.310856]]], "biases": [[0.438723, 0.222366, 0.448945, 0.753635, -0.211103, 0.231706, 0.355597, -0.015393, 0.470765, 0.065986, 0.720978, -0.05465, 0.830953, 0.760638, 0.693174, 0.072867], [0.036088, 0.617672, -0.197012, -0.161113, 0.581124, -0.194449, 0.696722, 0.642845], [-0.218982]]}, "kmeans": {"elbow": [{"k": 1, "sse": 3588.0}, {"k": 2, "sse": 3258.63}, {"k": 3, "sse": 3002.03}, {"k": 4, "sse": 2828.39}, {"k": 5, "sse": 2729.35}, {"k": 6, "sse": 2502.13}, {"k": 7, "sse": 2424.59}, {"k": 8, "sse": 2433.78}], "clusters": [{"count": 101, "death_rate": 21.8, "avg_age": 55.8, "avg_ef": 38.8, "avg_creatinine": 1.4, "avg_time": 156.5, "cluster": 1}, {"count": 114, "death_rate": 28.9, "avg_age": 58.7, "avg_ef": 35.0, "avg_creatinine": 1.23, "avg_time": 140.9, "cluster": 2}, {"count": 84, "death_rate": 48.8, "avg_age": 69.8, "avg_ef": 41.5, "avg_creatinine": 1.61, "avg_time": 84.2, "cluster": 3}]}, "feature_importance": [{"feature": "time", "weight": -1.2809, "abs": 1.2809}, {"feature": "serum_creatinine", "weight": 0.7453, "abs": 0.7453}, {"feature": "ejection_fraction", "weight": -0.7395, "abs": 0.7395}, {"feature": "age", "weight": 0.5271, "abs": 0.5271}, {"feature": "serum_sodium", "weight": -0.3424, "abs": 0.3424}, {"feature": "diabetes", "weight": 0.2499, "abs": 0.2499}, {"feature": "creatinine_phosphokinase", "weight": 0.2492, "abs": 0.2492}, {"feature": "sex", "weight": -0.1881, "abs": 0.1881}, {"feature": "high_blood_pressure", "weight": -0.0798, "abs": 0.0798}, {"feature": "anaemia", "weight": 0.0737, "abs": 0.0737}, {"feature": "platelets", "weight": -0.0369, "abs": 0.0369}, {"feature": "smoking", "weight": -0.0101, "abs": 0.0101}], "test_preview": [{"age": 56, "ejection_fraction": 38, "serum_creatinine": 1.7, "serum_sodium": 140, "time": 244, "actual": 0, "lr_prob": 4.8, "lr_pred": 0, "mlp_prob": 7.1, "mlp_pred": 0}, {"age": 42, "ejection_fraction": 15, "serum_creatinine": 1.3, "serum_sodium": 136, "time": 65, "actual": 1, "lr_prob": 77.9, "lr_pred": 1, "mlp_prob": 72.0, "mlp_pred": 1}, {"age": 40, "ejection_fraction": 35, "serum_creatinine": 0.9, "serum_sodium": 137, "time": 209, "actual": 0, "lr_prob": 2.2, "lr_pred": 0, "mlp_prob": 4.8, "mlp_pred": 0}, {"age": 72, "ejection_fraction": 25, "serum_creatinine": 1.2, "serum_sodium": 134, "time": 207, "actual": 0, "lr_prob": 26.9, "lr_pred": 0, "mlp_prob": 28.1, "mlp_pred": 0}, {"age": 42, "ejection_fraction": 60, "serum_creatinine": 1.18, "serum_sodium": 137, "time": 82, "actual": 0, "lr_prob": 6.6, "lr_pred": 0, "mlp_prob": 7.1, "mlp_pred": 0}, {"age": 52, "ejection_fraction": 30, "serum_creatinine": 0.7, "serum_sodium": 136, "time": 112, "actual": 0, "lr_prob": 17.2, "lr_pred": 0, "mlp_prob": 18.3, "mlp_pred": 0}, {"age": 58, "ejection_fraction": 38, "serum_creatinine": 5.8, "serum_sodium": 134, "time": 26, "actual": 1, "lr_prob": 97.5, "lr_pred": 1, "mlp_prob": 86.9, "mlp_pred": 1}, {"age": 62, "ejection_fraction": 35, "serum_creatinine": 1.0, "serum_sodium": 136, "time": 108, "actual": 0, "lr_prob": 44.7, "lr_pred": 0, "mlp_prob": 41.1, "mlp_pred": 0}, {"age": 75, "ejection_fraction": 60, "serum_creatinine": 1.4, "serum_sodium": 125, "time": 205, "actual": 0, "lr_prob": 17.7, "lr_pred": 0, "mlp_prob": 19.2, "mlp_pred": 0}, {"age": 70, "ejection_fraction": 60, "serum_creatinine": 1.1, "serum_sodium": 136, "time": 85, "actual": 0, "lr_prob": 19.4, "lr_pred": 0, "mlp_prob": 20.8, "mlp_pred": 0}, {"age": 50, "ejection_fraction": 30, "serum_creatinine": 0.7, "serum_sodium": 136, "time": 246, "actual": 0, "lr_prob": 7.0, "lr_pred": 0, "mlp_prob": 8.7, "mlp_pred": 0}, {"age": 60, "ejection_fraction": 45, "serum_creatinine": 6.1, "serum_sodium": 131, "time": 107, "actual": 0, "lr_prob": 95.9, "lr_pred": 1, "mlp_prob": 85.3, "mlp_pred": 1}, {"age": 60, "ejection_fraction": 20, "serum_creatinine": 2.9, "serum_sodium": 127, "time": 64, "actual": 1, "lr_prob": 93.1, "lr_pred": 1, "mlp_prob": 87.0, "mlp_pred": 1}, {"age": 50, "ejection_fraction": 50, "serum_creatinine": 0.6, "serum_sodium": 134, "time": 172, "actual": 1, "lr_prob": 3.6, "lr_pred": 0, "mlp_prob": 4.7, "mlp_pred": 0}, {"age": 63, "ejection_fraction": 60, "serum_creatinine": 1.2, "serum_sodium": 145, "time": 147, "actual": 0, "lr_prob": 3.5, "lr_pred": 0, "mlp_prob": 5.8, "mlp_pred": 0}]};
+
+    const FEAT_AR = {
+      time: "مدة المتابعة (time)",
+      ejection_fraction: "كفاءة ضخ القلب (EF%)",
+      serum_creatinine: "الكرياتينين (creatinine)",
+      age: "العمر (age)",
+      serum_sodium: "الصوديوم (sodium)",
+      platelets: "الصفائح الدموية",
+      creatinine_phosphokinase: "إنزيم CPK",
+      high_blood_pressure: "ضغط الدم المرتفع",
+      anaemia: "فقر الدم",
+      diabetes: "السكري",
+      smoking: "التدخين",
+      sex: "الجنس (ذكر)"
+    };
+
+    const PRESETS = {
+      low:  { age: 50, ef: 50, cr: 0.8, time: 210, na: 140, cpk: 180, plt: 280000, anaemia: 0, diabetes: 0, hbp: 0, sex: 0, smoking: 0 },
+      mid:  { age: 62, ef: 35, cr: 1.3, time: 105, na: 136, cpk: 400, plt: 250000, anaemia: 1, diabetes: 0, hbp: 1, sex: 1, smoking: 0 },
+      high: { age: 78, ef: 20, cr: 2.8, time: 22,  na: 130, cpk: 950, plt: 195000, anaemia: 1, diabetes: 1, hbp: 1, sex: 1, smoking: 1 }
+    };
+
+    const QA = [
+      { q: "1. لماذا استخدمت Logistic Regression وMLP معاً بدلاً من نموذج واحد؟", a: "تنفيذاً لفكرة المحاضرة 7 (compare.py): المقارنة تثبت أي نموذج يعمّم أفضل على البيانات. في البيانات الصغيرة (299 مريضاً)، حقق النموذجان نفس الدقة (86.67%)، لكن Logistic Regression كان أكثر استقراراً قليلاً في التحقق المتقاطع (82.96% مقابل 81.29%) وأسهل في التفسير الطبي عبر أوزان الخصائص." },
+      { q: "2. ما معنى منحنى ROC وقيمة AUC = 0.878؟", a: "ROC يرسم العلاقة بين معدل الإيجابيات الصحيحة (TPR) والإيجابيات الخاطئة (FPR) عند جميع عتبات القرار. وقيمة AUC = 0.878 تعني أنه إذا اخترنا مريضاً خطراً وآخر مستقراً عشوائياً، فالنموذج سيعطي المريض الخطر احتمالاً أعلى بنسبة 87.8% من المرات." },
+      { q: "3. كيف تجنّبت حدوث الإفراط في التخصيص (Overfitting) في الشبكة العصبية؟", a: "صغّرنا المعمارية لتناسب حجم البيانات (12→16→8→1)، وأضفنا تنظيماً قوياً من نوع L2 (alpha=12 في التدريب المخصص)، ووحّدنا مقياس الخصائص، ثم تحققنا بالـ 5-Fold Cross Validation للتأكد أن دقة الاختبار قريبة من دقة التدريب (82.85% تدريب مقابل 86.67% اختبار)." },
+      { q: "4. لماذا نحتاج StandardScaler أو MinMaxScaler قبل التدريب؟", a: "لأن عمود الصفائح الدموية (platelets) يصل لمئات الآلاف بينما الكرياتينين بين 0.5 و9.4 والأعمدة الثنائية 0 و1. بدون توحيد المقياس ستطغى القيم الكبيرة على حسابات التدرج (Gradient) وتبطئ التعلم أو تخفض الدقة." },
+      { q: "5. لماذا في التطبيقات الطبية نهتم بـ Recall وبعتبة القرار (Threshold)؟", a: "لأن الخطأ السلبي الكاذب (FN) — أي إخبار مريض خطر بأنه سليم — أخطر بكثير من الإنذار الكاذب (FP). خفض العتبة من 50% إلى 35% مثلاً يرفع Recall ويزيد اكتشاف الحالات الحرجة." },
+      { q: "6. كيف ربطت خوارزمية K-Means (المحاضرة 8) بنفس المشروع؟", a: "طبّقنا K-Means بدون عمود النتيجة (DEATH_EVENT) واخترنا K=3 بعد فحص منحنى الكوع (SSE). النتيجة اللافتة أن الخوارزمية اكتشفت تلقائياً مجموعة كبار سن بمدة متابعة قصيرة كان معدل الخطورة الفعلي فيها 48.8% مقابل 21.8% فقط في المجموعة المستقرة." }
+    ];
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    // Tabs
+    function goTab(id) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === id));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + id));
+      setTimeout(() => {
+        Object.values(window._charts || {}).forEach(ch => ch && ch.resize());
+      }, 50);
+    }
+    document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => goTab(b.dataset.tab)));
+    document.getElementById("ctaTry").addEventListener("click", () => goTab("simulator"));
+    document.getElementById("ctaGuide").addEventListener("click", () => goTab("guide"));
+
+    // KPIs
+    document.getElementById("kpiAcc").textContent = D.logreg.test.accuracy.toFixed(2) + "%";
+    document.getElementById("kpiAuc").textContent = D.logreg.auc.toFixed(3);
+    document.getElementById("kpiAucNote").textContent = `LR: ${D.logreg.auc.toFixed(3)} · MLP: ${D.mlp.auc.toFixed(3)}`;
+    document.getElementById("kpiCv").textContent = D.cv.lr_mean.toFixed(1) + "%";
+    document.getElementById("kpiCvNote").textContent = `LR: ${D.cv.lr_mean}% · MLP: ${D.cv.mlp_mean}%`;
+
+    window._charts = {};
+
+    // ROC Chart
+    window._charts.roc = new Chart(document.getElementById("rocChart"), {
+      type: "line",
+      data: {
+        datasets: [
+          {
+            label: `Logistic Regression (AUC = ${D.logreg.auc.toFixed(3)})`,
+            data: D.logreg.roc.map(p => ({ x: p.fpr, y: p.tpr })),
+            borderColor: "#0f766e",
+            backgroundColor: "rgba(15, 118, 110, 0.08)",
+            borderWidth: 2.5,
+            fill: true,
+            pointRadius: 0,
+            tension: 0.1
+          },
+          {
+            label: `MLP Neural Network (AUC = ${D.mlp.auc.toFixed(3)})`,
+            data: D.mlp.roc.map(p => ({ x: p.fpr, y: p.tpr })),
+            borderColor: "#4338ca",
+            borderWidth: 2.5,
+            borderDash: [4, 3],
+            fill: false,
+            pointRadius: 0,
+            tension: 0.1
+          },
+          {
+            label: "عشوائي (AUC = 0.50)",
+            data: [{ x: 0, y: 0 }, { x: 1, y: 1 }],
+            borderColor: "#94a3b8",
+            borderDash: [6, 6],
+            borderWidth: 1.5,
+            pointRadius: 0
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { type: "linear", min: 0, max: 1, title: { display: true, text: "False Positive Rate (FPR)" } },
+          y: { min: 0, max: 1, title: { display: true, text: "True Positive Rate (TPR)" } }
+        }
+      }
+    });
+
+    // Metrics Bar Chart
+    window._charts.mbar = new Chart(document.getElementById("metricsBarChart"), {
+      type: "bar",
+      data: {
+        labels: ["Accuracy", "Precision", "Recall", "F1-Score", "AUC ×100"],
+        datasets: [
+          {
+            label: "Logistic Regression",
+            data: [D.logreg.test.accuracy, D.logreg.test.precision, D.logreg.test.recall, D.logreg.test.f1, +(D.logreg.auc * 100).toFixed(2)],
+            backgroundColor: "#0f766e",
+            borderRadius: 6
+          },
+          {
+            label: "MLP Neural Network",
+            data: [D.mlp.test.accuracy, D.mlp.test.precision, D.mlp.test.recall, D.mlp.test.f1, +(D.mlp.auc * 100).toFixed(2)],
+            backgroundColor: "#4338ca",
+            borderRadius: 6
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { min: 60, max: 100, title: { display: true, text: "النسبة (%)" } } }
+      }
+    });
+
+    // Feature Importance
+    const topF = D.feature_importance.slice(0, 8);
+    window._charts.feat = new Chart(document.getElementById("featChart"), {
+      type: "bar",
+      data: {
+        labels: topF.map(f => FEAT_AR[f.feature] || f.feature),
+        datasets: [{
+          label: "وزن التأثير",
+          data: topF.map(f => f.weight),
+          backgroundColor: topF.map(f => f.weight >= 0 ? "#dc2626" : "#059669"),
+          borderRadius: 6
+        }]
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { x: { title: { display: true, text: "تأثير سالب (وقاية) ←  |  → تأثير موجب (رفع خطر)" } } }
+      }
+    });
+
+    // Loss & Acc Charts
+    window._charts.loss = new Chart(document.getElementById("lossChart"), {
+      type: "line",
+      data: {
+        labels: D.mlp.loss_curve.map(x => x.epoch),
+        datasets: [{
+          label: "فقد الشبكة العصبية (Loss)",
+          data: D.mlp.loss_curve.map(x => x.loss),
+          borderColor: "#4338ca",
+          backgroundColor: "rgba(67, 56, 202, 0.1)",
+          fill: true,
+          borderWidth: 2.5,
+          tension: 0.3,
+          pointRadius: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { x: { title: { display: true, text: "Epochs" } }, y: { title: { display: true, text: "Loss" } } }
+      }
+    });
+
+    window._charts.acc = new Chart(document.getElementById("accChart"), {
+      type: "line",
+      data: {
+        labels: D.mlp.loss_curve.map(x => x.epoch),
+        datasets: [
+          { label: "دقة التدريب (%)", data: D.mlp.tr_acc_curve, borderColor: "#0f766e", borderWidth: 2.5, pointRadius: 0, tension: 0.25 },
+          { label: "دقة الاختبار (%)", data: D.mlp.te_acc_curve, borderColor: "#4338ca", borderWidth: 2.5, pointRadius: 0, tension: 0.25 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { min: 50, max: 100, title: { display: true, text: "الدقة (%)" } }, x: { title: { display: true, text: "Epochs" } } }
+      }
+    });
+
+    // Elbow Chart
+    window._charts.elbow = new Chart(document.getElementById("elbowChart"), {
+      type: "line",
+      data: {
+        labels: D.kmeans.elbow.map(e => "K=" + e.k),
+        datasets: [{
+          label: "مجموع مربعات الخطأ (SSE)",
+          data: D.kmeans.elbow.map(e => e.sse),
+          borderColor: "#e11d48",
+          backgroundColor: "rgba(225, 29, 72, 0.08)",
+          borderWidth: 3,
+          fill: true,
+          pointRadius: 5,
+          pointBackgroundColor: D.kmeans.elbow.map(e => e.k === 3 ? "#0f766e" : "#e11d48")
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { title: { display: true, text: "SSE" } } }
+      }
+    });
+
+    // Clusters
+    const cColors = [
+      { bg: "bg-emerald-50", border: "border-emerald-200", badge: "bg-emerald-600 text-white", tag: "خطورة منخفضة" },
+      { bg: "bg-amber-50", border: "border-amber-200", badge: "bg-amber-500 text-white", tag: "خطورة متوسطة" },
+      { bg: "bg-rose-50", border: "border-rose-200", badge: "bg-rose-600 text-white", tag: "خطورة مرتفعة" }
+    ];
+    document.getElementById("clustersContainer").innerHTML = D.kmeans.clusters.map((cl, i) => `
+      <div class="p-4 rounded-xl border ${cColors[i].border} ${cColors[i].bg}">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div class="font-extrabold text-slate-900">المجموعة #${cl.cluster} (${cl.count} مريضاً)</div>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${cColors[i].badge}">${cColors[i].tag} — ${cl.death_rate}%</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs text-slate-700">
+          <div>العمر: <strong>${cl.avg_age}</strong></div>
+          <div>EF%: <strong>${cl.avg_ef}%</strong></div>
+          <div>الكرياتينين: <strong>${cl.avg_creatinine}</strong></div>
+          <div>المتابعة: <strong>${cl.avg_time} يوم</strong></div>
+        </div>
+      </div>
+    `).join("");
+
+    // Confusion Matrices
+    function renderCM(elId, cm) {
+      const maxV = Math.max(...cm.flat());
+      const labels = ["مستقر (0)", "خطر (1)"];
+      let html = `<table class="w-full text-center border-collapse"><thead><tr class="text-xs text-slate-500"><th class="p-2 text-right">الفعلي ↓ / المتوقع →</th><th>${labels[0]}</th><th>${labels[1]}</th></tr></thead><tbody>`;
+      cm.forEach((row, r) => {
+        html += `<tr><th class="p-2 text-xs font-bold text-slate-700 text-right">${labels[r]}</th>`;
+        row.forEach((v, c) => {
+          const good = r === c;
+          const intensity = v / (maxV || 1);
+          const bg = good ? `rgba(15, 118, 110, ${0.2 + intensity * 0.65})` : `rgba(220, 38, 38, ${0.2 + intensity * 0.45})`;
+          const col = intensity > 0.5 && good ? "#fff" : "#0f172a";
+          html += `<td class="cm-cell p-4 border-4 border-white rounded-xl font-extrabold text-xl" style="background:${bg}; color:${col};">${v}</td>`;
+        });
+        html += `</tr>`;
+      });
+      html += `</tbody></table>`;
+      document.getElementById(elId).innerHTML = html;
+    }
+    renderCM("cmLr", D.logreg.test.cm);
+    renderCM("cmMlp", D.mlp.test.cm);
+
+    // Test Preview Table
+    function renderTestRows(filter) {
+      const rows = D.test_preview.filter(r => filter === "risk" ? r.actual === 1 : filter === "safe" ? r.actual === 0 : true);
+      document.getElementById("testRowsBody").innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3">${r.age}</td>
+          <td class="py-2.5 px-3">${r.ejection_fraction}%</td>
+          <td class="py-2.5 px-3 font-mono">${r.serum_creatinine}</td>
+          <td class="py-2.5 px-3">${r.time}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-xs font-bold ${r.actual === 1 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">${r.actual === 1 ? 'خطر (1)' : 'مستقر (0)'}</span></td>
+          <td class="py-2.5 px-3 font-mono font-bold ${r.lr_pred === r.actual ? 'text-teal-700' : 'text-rose-600'}">${r.lr_prob}%</td>
+          <td class="py-2.5 px-3 font-mono font-bold ${r.mlp_pred === r.actual ? 'text-indigo-700' : 'text-rose-600'}">${r.mlp_prob}%</td>
+        </tr>
+      `).join("");
+    }
+    document.querySelectorAll(".eval-filter").forEach(b => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll(".eval-filter").forEach(x => {
+          x.classList.remove("bg-slate-900", "text-white", "active");
+          x.classList.add("bg-slate-100", "text-slate-700");
+        });
+        b.classList.add("bg-slate-900", "text-white", "active");
+        b.classList.remove("bg-slate-100", "text-slate-700");
+        renderTestRows(b.dataset.f);
+      });
+    });
+    renderTestRows("all");
+
+    // REAL Forward Propagation Inference for Both Models
+    function sigmoid(z) { return 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z)))); }
+    function relu(x) { return x > 0 ? x : 0; }
+
+    function runLive() {
+      const age = +document.getElementById("s_age").value;
+      const ef = +document.getElementById("s_ef").value;
+      const cr = +document.getElementById("s_cr").value;
+      const time = +document.getElementById("s_time").value;
+      const na = +document.getElementById("s_na").value;
+      const cpk = +document.getElementById("s_cpk").value;
+      const plt = +document.getElementById("s_plt").value;
+      const anaemia = document.getElementById("t_anaemia").checked ? 1 : 0;
+      const diabetes = document.getElementById("t_diabetes").checked ? 1 : 0;
+      const hbp = document.getElementById("t_hbp").checked ? 1 : 0;
+      const sex = document.getElementById("t_sex").checked ? 1 : 0;
+      const smoking = document.getElementById("t_smoking").checked ? 1 : 0;
+      const thresh = +document.getElementById("s_thresh").value / 100;
+
+      document.getElementById("v_age").textContent = age;
+      document.getElementById("v_ef").textContent = ef + "%";
+      document.getElementById("v_cr").textContent = cr.toFixed(1);
+      document.getElementById("v_time").textContent = time;
+      document.getElementById("v_na").textContent = na;
+      document.getElementById("v_cpk").textContent = cpk;
+      document.getElementById("v_plt").textContent = plt.toLocaleString("en-US");
+      document.getElementById("v_thresh").textContent = Math.round(thresh * 100) + "%";
+
+      // Feature order exact match:
+      // ['age','anaemia','creatinine_phosphokinase','diabetes','ejection_fraction','high_blood_pressure','platelets','serum_creatinine','serum_sodium','sex','smoking','time']
+      const raw = [age, anaemia, cpk, diabetes, ef, hbp, plt, cr, na, sex, smoking, time];
+      const z = raw.map((v, i) => (v - D.scaler.mean[i]) / D.scaler.std[i]);
+
+      // Model 1: Logistic Regression
+      let lrLogit = D.logreg.bias;
+      for (let i = 0; i < z.length; i++) lrLogit += z[i] * D.logreg.weights[i];
+      const lrProb = sigmoid(lrLogit);
+
+      // Model 2: MLP
+      let a = z;
+      for (let l = 0; l < D.mlp.weights.length; l++) {
+        const W = D.mlp.weights[l];
+        const b = D.mlp.biases[l];
+        const out = new Array(b.length).fill(0);
+        for (let j = 0; j < b.length; j++) {
+          let s = b[j];
+          for (let i = 0; i < a.length; i++) s += a[i] * W[i][j];
+          out[j] = (l < D.mlp.weights.length - 1) ? relu(s) : s;
+        }
+        a = out;
+      }
+      const mlpProb = sigmoid(a[0]);
+
+      const lrHigh = lrProb >= thresh;
+      const mlpHigh = mlpProb >= thresh;
+
+      function updateCard(prefix, prob, isHigh) {
+        const pct = (prob * 100).toFixed(1) + "%";
+        document.getElementById(prefix + "Pct").textContent = pct;
+        document.getElementById(prefix + "Pct").style.color = isHigh ? "#dc2626" : "#059669";
+        document.getElementById(prefix + "Label").textContent = isHigh ? "تصنيف: خطورة مرتفعة (1)" : "تصنيف: حالة مستقرة (0)";
+        document.getElementById(prefix + "Label").style.color = isHigh ? "#dc2626" : "#059669";
+        const bar = document.getElementById(prefix + "Bar");
+        bar.style.width = (prob * 100).toFixed(1) + "%";
+        bar.style.backgroundColor = isHigh ? "#dc2626" : (prob > 0.35 ? "#f59e0b" : "#059669");
+      }
+      updateCard("lr", lrProb, lrHigh);
+      updateCard("mlp", mlpProb, mlpHigh);
+
+      const agree = lrHigh === mlpHigh;
+      document.getElementById("agreeText").textContent = agree
+        ? (lrHigh ? "اتفق النموذجان على تصنيف الحالة: خطورة مرتفعة" : "اتفق النموذجان على تصنيف الحالة: مستقرة")
+        : "اختلف النموذجان عند هذه العتبة — راجع نسبة الاحتمال";
+      const badge = document.getElementById("agreeBadge");
+      badge.textContent = agree ? "توافق 100%" : "تباين بسيط";
+      badge.className = "px-3 py-1 rounded-full text-xs font-extrabold " + (agree ? "bg-teal-100 text-teal-800" : "bg-amber-100 text-amber-800");
+
+      // Top contributing factors for this patient (contribution = z_i * w_i)
+      const contribs = D.dataset.features.map((f, i) => ({
+        name: FEAT_AR[f] || f,
+        c: z[i] * D.logreg.weights[i]
+      })).sort((a, b) => Math.abs(b.c) - Math.abs(a.c)).slice(0, 4);
+
+      document.getElementById("patientDrivers").innerHTML = contribs.map(item => `
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-100 rounded-lg px-3 py-2">
+          <span class="font-bold text-slate-800">${item.name}</span>
+          <span class="font-mono font-bold ${item.c >= 0 ? 'text-rose-600' : 'text-emerald-700'}">
+            ${item.c >= 0 ? '▲ يرفع الخطر +' : '▼ يخفض الخطر '}${item.c.toFixed(2)}
+          </span>
+        </div>
+      `).join("");
+    }
+
+    ["s_age","s_ef","s_cr","s_time","s_na","s_cpk","s_plt","s_thresh","t_anaemia","t_diabetes","t_hbp","t_sex","t_smoking"].forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener("input", runLive);
+      el.addEventListener("change", runLive);
+    });
+
+    document.querySelectorAll(".preset-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const p = PRESETS[btn.dataset.preset];
+        document.getElementById("s_age").value = p.age;
+        document.getElementById("s_ef").value = p.ef;
+        document.getElementById("s_cr").value = p.cr;
+        document.getElementById("s_time").value = p.time;
+        document.getElementById("s_na").value = p.na;
+        document.getElementById("s_cpk").value = p.cpk;
+        document.getElementById("s_plt").value = p.plt;
+        document.getElementById("t_anaemia").checked = !!p.anaemia;
+        document.getElementById("t_diabetes").checked = !!p.diabetes;
+        document.getElementById("t_hbp").checked = !!p.hbp;
+        document.getElementById("t_sex").checked = !!p.sex;
+        document.getElementById("t_smoking").checked = !!p.smoking;
+        runLive();
+        toast("تم تحميل الحالة التجريبية");
+      });
+    });
+    runLive();
+
+    // QA Accordion
+    const qaEl = document.getElementById("qaList");
+    QA.forEach((item, idx) => {
+      const d = document.createElement("div");
+      d.className = "accordion-item border border-slate-200 rounded-xl overflow-hidden bg-slate-50/40" + (idx === 0 ? " open" : "");
+      d.innerHTML = `
+        <button type="button" class="w-full flex items-center justify-between gap-3 p-4 text-right font-bold text-sm text-slate-900 hover:bg-slate-100 transition">
+          <span>${item.q}</span>
+          <span class="chev text-teal-700">▼</span>
+        </button>
+        <div class="accordion-content bg-white border-t border-slate-100 px-4 text-sm text-slate-700 leading-relaxed">
+          <div class="py-3.5">${item.a}</div>
+        </div>
+      `;
+      d.querySelector("button").addEventListener("click", () => d.classList.toggle("open"));
+      qaEl.appendChild(d);
+    });
+
+    // Copy code
+    document.getElementById("copyCode").addEventListener("click", async () => {
+      const txt = document.getElementById("codeText").textContent;
+      try {
+        await navigator.clipboard.writeText(txt);
+        toast("تم نسخ كود بايثون بنجاح");
+      } catch (e) {
+        const ta = document.createElement("textarea");
+        ta.value = txt;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        toast("تم نسخ كود بايثون بنجاح");
+      }
+    });
+  </script>
+</body>
+</html>
